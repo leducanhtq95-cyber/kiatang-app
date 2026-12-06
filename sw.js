@@ -1,6 +1,6 @@
 // Service worker tối giản: lưu sẵn khung trang và biểu tượng để mở nhanh, cho phép cài đặt như ứng dụng.
 // Dữ liệu không lưu ở đây: phần mềm luôn tải trực tiếp từ Google khi mở.
-const CACHE = 'kiatang-v1';
+const CACHE = 'kiatang-v2';
 const SHELL = ['/', '/index.html', '/cai-dat.html', '/manifest.webmanifest', '/icon-180.png', '/icon-192.png', '/icon-512.png', '/icon-maskable-512.png'];
 
 self.addEventListener('install', e => {
