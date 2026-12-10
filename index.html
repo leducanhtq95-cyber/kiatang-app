@@ -543,7 +543,7 @@ const grossPrice=(sku,price)=>Math.round(price*(1+vrate(prod(sku)))*100)/100;
 const pct=d=>(Math.round(d*1000)/10).toLocaleString('vi-VN')+'%';
 function campStatus(c){if(c.on===false)return['Đã tắt',''];if(TODAY<c.from)return['Sắp áp dụng','p-blue'];if(TODAY>c.to)return['Đã kết thúc',''];return['Đang áp dụng','p-green']}
 function L(cid,arr){const c=CUSTOMERS.find(x=>x.id===cid);return arr.map(([sku,qty])=>({sku,qty,price:priceFor(sku,c.pl,null)}))}
-function addDays(d,n){const t=new Date(d+'T00:00:00');t.setDate(t.getDate()+n);return t.toISOString().slice(0,10)}
+function addDays(d,n){const t=new Date(d+'T00:00:00Z');t.setUTCDate(t.getUTCDate()+n);return t.toISOString().slice(0,10)}
 const AP=(a,b,c)=>[a,b,c].map((s,i)=>({role:STEP_ROLE[i],state:s?s[0]:'cho',by:s?s[1]:'',at:s?s[2]:'',note:s&&s[3]||''}));
 const OK=(r,at)=>['duyet',ROLES[r].u,at];
 
@@ -920,7 +920,7 @@ VIEWS['tong-quan']=()=>{
  if(lv('gh'))shipWait().forEach(e=>todo.push(['d-blue','#giao-hang',`Phiếu <b>${e.id}</b> (đơn ${e.order}) đã xuất kho, chờ tạo vận đơn`,(cust((ord(e.order)||{}).cust)||{}).n||'']));
  if(lv('cn'))od.forEach(o=>todo.push(['d-red','#cong-no',`Nợ quá hạn <b>${overdue(o)} ngày</b> – ${money(receivable(o))}`,cust(o.cust).n+' · '+o.id]));
  if(lv('kho')){LOTS.filter(l=>l.qty>0&&daysBetween(TODAY,l.exp)<=60).forEach(l=>todo.push(['d-red','#kho',`Lô <b>${esc(l.lot)}</b> hết hạn ngày ${fd(l.exp)} (còn ${esc(l.qty)} ${esc(prod(l.sku).u)})`,prod(l.sku).n+' '+prod(l.sku).spec]));
-  PRODUCTS.filter(p=>stock(p.sku)<p.min).forEach(p=>todo.push(['d-gold','#kho',`Tồn dưới mức tối thiểu: <b>${esc(p.sku)}</b> còn ${stock(p.sku)}/${p.min} ${esc(p.u)}`,p.n+' '+p.spec]))}
+  PRODUCTS.filter(p=>stock(p.sku)<p.min).forEach(p=>todo.push(['d-gold','#kho',`Tồn dưới mức tối thiểu: <b>${esc(p.sku)}</b> còn ${esc(stock(p.sku))}/${esc(p.min)} ${esc(p.u)}`,p.n+' '+p.spec]))}
  if(lv('ch'))OP().filter(o=>o.next&&o.next<=addDays(TODAY,1)&&!['chot','mat'].includes(o.stage)).forEach(o=>todo.push(['d-gold','#co-hoi',`Hẹn liên hệ <b>${fd(o.next)}</b>: ${esc(o.t)}`,o.cust?cust(o.cust).n:o.lead]));
  if(lv('hmu'))LOANS.filter(r=>loanStatus(r)==='qua_han').forEach(r=>todo.push(['d-red','#hang-muon',`Hàng mượn <b>${esc(r.id)}</b> quá hạn trả ${loanOverdueDays(r)} ngày (còn ${loanLeft(r)} ${esc((prod(r.sku)||{}).u||'đơn vị')})`,r.who]));
  const kpis=[];
@@ -1586,6 +1586,8 @@ function backupWorkbook(scopeOnly){const wb=XLSX.utils.book_new();const add=(nam
  add('Giao hang',SHIPS,[['id','Mã'],['order','Mã đơn'],['carrier','Đơn vị vận chuyển'],['code','Mã vận đơn'],['fee','Phí'],['date','Ngày gửi'],['eta','Dự kiến'],['_s','Trạng thái',x=>SS[x.status]?SS[x.status][0]:x.status],['recv','Người nhận'],['exp','Phiếu xuất']]);
  add('Hoa don',INVOICES,[['id','Số đề nghị'],['date','Ngày'],['_u','Đơn vị đứng tên HĐ',x=>x.unit.n],['_t','MST',x=>x.unit.tax],['_o','Các đơn',x=>x.orders.join(', ')],['total','Tổng tiền'],['sym','Ký hiệu'],['no','Số HĐ'],['idate','Ngày HĐ'],['_s','Trạng thái',x=>(INVS[x.status]||[x.status])[0]]]);
  add('Hang tra lai',RETURNS,[['id','Số phiếu'],['date','Ngày'],['order','Đơn gốc'],['_c','Khách hàng',r=>cn(r.cust)],['_l','Hàng hoàn',r=>r.lines.map(l=>l.sku+' x'+l.qty+(l.recv!==l.qty?' (nhập kho '+l.recv+')':'')).join(', ')],['value','Giá trị giảm trừ'],['note','Lý do']]);
+ add('Thuong hieu',BRANDS,[['id','Mã'],['n','Tên thương hiệu'],['co','Tên pháp nhân'],['addr','Địa chỉ'],['phone','Điện thoại'],['email','Email'],['tax','MST'],['bank','Tài khoản'],['web','Website'],['color','Màu nhấn'],['_l','Logo',b=>b.logo?'Có (lưu trên Google Sheets)':''],['_o','Trạng thái',b=>b.off?'Ngừng dùng':'Đang dùng'],['_d','Mẫu mặc định',b=>Object.entries(b.defs||{}).map(([k,v])=>k+': '+v).join('; ')]]);
+ add('Mau chung tu',TEMPLATES,[['id','Mã mẫu'],['k','Loại chứng từ'],['_k','Tên loại',t=>(FORM_DEF[t.k]||{}).n||t.k],['n','Tên mẫu'],['brand','Thương hiệu'],['_c','Cấu hình',t=>JSON.stringify(t.cfg||{})]]);
  add('Phieu thu',PAYMENTS,[['id','Số phiếu'],['_c','Khách thanh toán',p=>cn(p.cust)],['_al','Phân bổ',p=>(p.alloc||[]).map(a=>a.order+': '+a.amount).join('; ')],['_u','Chưa phân bổ',p=>unalloc(p)],['date','Ngày thu'],['amount','Số tiền'],['method','Hình thức'],['by','Người thu'],['ext','Mã phiếu gốc']]);
  add('Co hoi ban hang',OPPS,[['id','Mã'],['t','Cơ hội'],['_c','Khách hàng',o=>o.cust?cn(o.cust):o.lead],['v','Giá trị dự kiến'],['_s','Giai đoạn',o=>(STAGES.find(x=>x[0]===o.stage)||[0,o.stage])[1]],['next','Hẹn liên hệ'],['_nv','Phụ trách',o=>sInfo(o.staff).n],['_n','Nhật ký',o=>(o.notes||[]).join(' | ')]]);
  add('Hang muon',LOANS,[['id','Số phiếu'],['who','Bên mượn'],['contact','Liên hệ'],['sku','Mã SKU'],['_w','Kho xuất',r=>r.wh?(WH[r.wh]||r.wh):''],['qty','SL mượn'],['returned','Đã trả'],['converted','Chuyển bán'],['_left','Còn phải trả',r=>loanLeft(r)],['date','Ngày mượn'],['due','Hạn trả'],['_s','Tình trạng',r=>(LS[loanStatus(r)]||[r.status])[0]],['purpose','Mục đích']]);
@@ -2349,8 +2351,8 @@ function hiParse(S,opts){opts=opts||{};S=S||{};
  const seenE=new Set(),seenT=new Set();
  hiMap(S.kh,'kh').forEach(({row,v})=>{const errs=[],ext=String(v.ext==null?'':v.ext).trim(),n=String(v.n==null?'':v.n).trim(),tax=String(v.tax==null?'':v.tax).trim(),phone=String(v.phone==null?'':v.phone).trim(),nt=normTax(tax);
   if(!n)errs.push('thiếu Tên khách hàng');
-  if((ext&&seenE.has(ext))||(nt&&seenT.has(nt)))errs.push('trùng trong file');
-  if(ext)seenE.add(ext);if(nt)seenT.add(nt);
+  if((ext&&seenE.has(ext.toLowerCase()))||(nt&&seenT.has(nt)))errs.push('trùng trong file');
+  if(ext)seenE.add(ext.toLowerCase());if(nt)seenT.add(nt);
   let pl='le';const pv=String(v.pl==null?'':v.pl).trim();
   if(pv){const k=xHas(PL,pv)?pv:Object.keys(PL).find(x=>catNorm(PL[x].n)===catNorm(pv));if(k)pl=k;else errs.push('Bảng giá không có: '+pv)}
   let staff=Object.keys(STAFF)[0]||'';const sv=String(v.staff==null?'':v.staff).trim();
