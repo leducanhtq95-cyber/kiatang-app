@@ -2467,7 +2467,7 @@ function cutExec(date){const P=cutPlan(date),u=ROLES[ROLE].u;
 function cutTabHtml(){const dc=debtCut(),date=(CK&&CK.date)||dc||OB_DEF_CUT;let prev='';
  const idl=a=>a.slice(0,10).map(p=>p.id).join(', ')+(a.length>10?' … (+'+(a.length-10)+')':'');
  if(CK&&CK.plan){const P=CK.plan;
-  prev=`<div class="panel" style="margin-top:12px"><div class="panel-h"><h3>Xem trước</h3></div><div class="panel-b">
+  prev=`<div class="panel" id="ckPrev" style="margin-top:12px"><div class="panel-h"><h3>Xem trước</h3></div><div class="panel-b">
    <p style="margin:0 0 8px"><b>${P.orders.length}</b> đơn có ngày đến hết ${fd(P.date)} sẽ không còn theo dõi công nợ (vẫn tính doanh số): tổng giá trị ${money(P.val)}, tổng đã thu bị bỏ ${money(P.paid)}.</p>
    <p style="margin:0 0 8px">Xoá <b>${P.dels.length}</b> phiếu thu chỉ gắn với đơn lịch sử, tổng ${money(P.delAmt)}${P.dels.length?': '+esc(idl(P.dels)):''}.</p>
    ${P.toOb.length?`<div class="note gold">${P.toOb.length} phiếu thu có ngày thu sau ngày chốt nhưng gắn đơn lịch sử không bị xoá: phần gắn đơn lịch sử (tổng ${money(P.obAddAmt)}) chuyển sang trừ vào số dư đầu kỳ của khách: ${esc(P.toOb.slice(0,10).map(p=>p.id+' '+money(P.obAdd[p.id])).join(', ')+(P.toOb.length>10?' … (+'+(P.toOb.length-10)+')':''))}. Số "Đã thu trừ vào đầu kỳ" có thể lớn hơn số dư đầu kỳ cho đến khi kế toán nhập số dư.</div>`:''}
@@ -2911,7 +2911,9 @@ Object.assign(ACT,{
   const parts=[];plan.forEach(([id,v,n])=>{const c=cust(id);if(!c)return;const r=setOb(c,v,n);if(r)parts.push(r)});
   if(!parts.length){toast('Không có thay đổi');return}
   log('Cập nhật số dư đầu kỳ '+fd(obDate())+': '+parts.join('; '));toast('Đã lưu số dư đầu kỳ cho '+parts.length+' khách');render()},
- ckPreview:()=>{const e=ckCheck();if(e){toast(e);return}const date=ckDateRead();CK={date,plan:cutPlan(date)};render()},
+ ckPreview:()=>{const e=ckCheck();if(e){toast(e);return}const date=ckDateRead();CK={date,plan:cutPlan(date)};render();
+  // Khung Xem trước nằm dưới form, có thể khuất ở mép màn hình: tự cuộn tới
+  const pv=document.getElementById('ckPrev');if(pv&&pv.scrollIntoView)pv.scrollIntoView({behavior:'smooth',block:'start'})},
  ckRun:()=>{const e=ckCheck();if(e){toast(e);return}const date=ckDateRead();
   if(!CK||CK.date!==date){toast('Điều kiện đã thay đổi hoặc chưa xem trước. Bấm "Xem trước" lại.');return}
   if(((document.getElementById('ckPhrase')||{}).value||'').trim().toUpperCase()!==CK_PHRASE){toast('Gõ đúng cụm '+CK_PHRASE+' để xác nhận');return}
