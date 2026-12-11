@@ -220,6 +220,7 @@ svg.chart text.val{fill:var(--ink);font-weight:600}
 
 /* modal / drawer */
 .ov{position:fixed;inset:0;background:rgba(15,25,18,.45);z-index:50;display:flex;justify-content:center;align-items:flex-start;padding:5vh 16px;overflow-y:auto}
+.kt-conflict{position:fixed;inset:0;background:rgba(15,25,18,.45);z-index:85;display:flex;justify-content:center;align-items:flex-start;padding:12vh 16px;overflow-y:auto}
 .ov.drawer{justify-content:flex-end;padding:0;align-items:stretch}
 .modal{background:var(--surface);border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.25);width:min(720px,100%);display:flex;flex-direction:column}
 .modal.wide{width:min(980px,100%)}
@@ -2786,12 +2787,28 @@ function gs(fn,...args){
  return callRpc_(API_URL,body).catch(err=>{
   if(API_PROXY&&(err instanceof TypeError||/phản hồi không hợp lệ/.test(String(err&&err.message||''))))return callRpc_(API_PROXY,body);
   throw err})}
-const errMsg=err=>String(err&&err.message||err).replace(/^\s*(Uncaught\s+)?(Script)?(Exception|Error):\s*/i,'').replace(/^AUTH:\s*/,'');
+const errMsg=err=>String(err&&err.message||err).replace(/^\s*(Uncaught\s+)?(Script)?(Exception|Error):\s*/i,'').replace(/^AUTH:\s*/,'').replace(/^CONFLICT:\s*/,'');
 function authErr(err){if(String(err&&err.message||err).includes('AUTH:')){setToken(null);showLogin(errMsg(err));return true}return false}
 function snapshot(){return Object.assign({},ARRS,{SETTINGS,PERM,OWN_ONLY,STAFF,STAFF_INFO,SEQ:{IMP_SEQ},CAT,FORMS,PERM_V,PL_D:Object.fromEntries(Object.entries(PL).map(([k,v])=>[k,v.d]))})}
-let saveTimer=null;
-function persist(){if(!LIVE||!TOKEN)return;clearTimeout(saveTimer);saveTimer=setTimeout(()=>{const tag=document.getElementById('demoTag');tag.textContent='Đang lưu…';
- gs('saveState',TOKEN,JSON.stringify(snapshot())).then(()=>{tag.textContent='Đã lưu'}).catch(err=>{tag.textContent='Lỗi lưu';if(!authErr(err))toast('Không lưu được: '+errMsg(err)+'. Kiểm tra mạng rồi thao tác lại.')})},600)}
+let saveTimer=null,REV=0,saving=false,saveAgain=false,CONFLICT=false,LOAD_GEN=0;
+function parseRev(res){try{const r=typeof res==='string'?JSON.parse(res):res;return r&&typeof r.rev==='number'?r.rev:null}catch(e){return null}}
+function isConflict(err){return String(err&&err.message||err).includes('CONFLICT:')}
+function showConflict(){if(document.getElementById('ktConflict'))return;const d=document.createElement('div');d.className='kt-conflict';d.id='ktConflict';
+ d.innerHTML='<div class="modal" role="alertdialog" aria-modal="true" aria-labelledby="ktConflictH" style="width:min(480px,100%)"><div class="modal-h"><h2 id="ktConflictH">Chưa lưu được thay đổi</h2></div><div class="modal-b"><p><b>Dữ liệu đã được người khác/tab khác thay đổi, hãy tải lại trang.</b></p><p>Để không ghi đè dữ liệu mới, phần mềm đã dừng lưu trên tab này. Các thay đổi bạn làm trên tab này sau lần lưu gần nhất sẽ KHÔNG được lưu. Hãy tải lại trang để lấy dữ liệu mới nhất rồi làm lại. Nếu nút không tác dụng, bấm F5 hoặc nút tải lại của trình duyệt.</p></div><div class="modal-f"><button class="btn" type="button" id="ktConflictLater">Để sau</button><button class="btn pri" type="button" id="ktConflictReload">Tải lại trang</button></div></div>';
+ document.body.appendChild(d);d.querySelector('#ktConflictReload').onclick=()=>location.reload();d.querySelector('#ktConflictLater').onclick=()=>d.remove()}
+function persist(){if(!LIVE||!TOKEN)return;if(CONFLICT){showConflict();return}clearTimeout(saveTimer);saveTimer=setTimeout(doSave,600)}
+function doSave(){if(!LIVE||!TOKEN||CONFLICT)return;if(saving){saveAgain=true;return}
+ saving=true;saveAgain=false;const gen=LOAD_GEN,tag=document.getElementById('demoTag');tag.textContent='Đang lưu…';
+ const sid=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10);
+ gs('saveState',TOKEN,JSON.stringify(snapshot()),REV,sid).then(res=>{saving=false;
+  if(gen!==LOAD_GEN){if(saveAgain)doSave();return}
+  const n=parseRev(res);if(n!==null)REV=n;
+  if(saveAgain){doSave();return}tag.textContent='Đã lưu'})
+ .catch(err=>{saving=false;
+  if(gen!==LOAD_GEN){if(saveAgain)doSave();return}
+  if(isConflict(err)){CONFLICT=true;saveAgain=false;clearTimeout(saveTimer);tag.textContent='Chưa lưu – cần tải lại trang';showConflict();return}
+  tag.textContent='Lỗi lưu';if(authErr(err))return;
+  toast('Không lưu được: '+errMsg(err)+'. Kiểm tra mạng rồi thao tác lại.');if(saveAgain)doSave()})}
 function restore(d){Object.keys(ARRS).forEach(k=>{ARRS[k].length=0;if(Array.isArray(d[k]))ARRS[k].push(...d[k])});
  [STAFF,STAFF_INFO].forEach(o=>Object.keys(o).forEach(k=>delete o[k]));
  if(d.SETTINGS)Object.assign(SETTINGS,d.SETTINGS);if(d.PERM){PERM=d.PERM;Object.keys(PERM_DEFAULT).forEach(r=>{if(PERM[r]&&PERM[r].hmu==null&&PERM[r].hm!=null)PERM[r].hmu=PERM[r].hm})}if(d.PERM_V!==PERM_V){PERM.ad=Object.assign({},PERM_DEFAULT.ad);if(PERM.kd&&(d.PERM_V||0)<3)['cn','kho','xk'].forEach(f=>{PERM.kd[f]=Math.max(PERM.kd[f]||0,1)})}Object.keys(PERM_DEFAULT).forEach(r=>{PERM[r]=Object.assign({},PERM_DEFAULT[r],PERM[r]||{})});if(typeof d.OWN_ONLY==='boolean')OWN_ONLY=d.OWN_ONLY;if(d.STAFF)Object.assign(STAFF,d.STAFF);if(d.STAFF_INFO)Object.assign(STAFF_INFO,d.STAFF_INFO);if(d.SEQ)IMP_SEQ=d.SEQ.IMP_SEQ||0;if(d.PL_D)Object.keys(d.PL_D).forEach(k=>{if(PL[k])PL[k].d=+d.PL_D[k]||0});CAMPAIGNS.forEach(c=>{c.d=+c.d||0;c.pls=c.pls||[];c.lines=c.lines||[]});
@@ -2820,8 +2837,8 @@ function showLogin(msg){closeModal();closeScanner();document.getElementById('aut
    btn.disabled=true;er.textContent='Đang xử lý…';
    (setup?gs('setupAdmin',v('auU'),v('auN'),v('auP')):gs('login',v('auU'),v('auP'))).then(r=>{setToken(JSON.parse(r).token);ov.remove();loadState()}).catch(err=>{btn.disabled=false;er.textContent=errMsg(err)})}
  }).catch(err=>{ov.querySelector('p').textContent='Không kết nối được máy chủ: '+errMsg(err)})}
-function loadState(){document.getElementById('main').innerHTML='<div class="panel panel-b muted">Đang tải dữ liệu…</div>';document.getElementById('demoTag').textContent='Đang tải…';
- gs('getState',TOKEN).then(res=>{const r=JSON.parse(res);restore(r.data||{});if(r.sheetUrl)SETTINGS._sheetUrl=r.sheetUrl;setMe(r.me);document.getElementById('demoTag').textContent='Google Sheets';go()}).catch(err=>{if(!authErr(err))document.getElementById('main').innerHTML='<div class="panel panel-b">Không tải được dữ liệu: '+esc(errMsg(err))+'</div>'})}
+function loadState(){LOAD_GEN++;CONFLICT=false;saveAgain=false;clearTimeout(saveTimer);document.getElementById('ktConflict')?.remove();document.getElementById('main').innerHTML='<div class="panel panel-b muted">Đang tải dữ liệu…</div>';document.getElementById('demoTag').textContent='Đang tải…';
+ gs('getState',TOKEN).then(res=>{const r=JSON.parse(res);REV=typeof r.rev==='number'?r.rev:0;restore(r.data||{});if(r.sheetUrl)SETTINGS._sheetUrl=r.sheetUrl;setMe(r.me);document.getElementById('demoTag').textContent='Google Sheets';go()}).catch(err=>{if(!authErr(err))document.getElementById('main').innerHTML='<div class="panel panel-b">Không tải được dữ liệu: '+esc(errMsg(err))+'</div>'})}
 function boot(){window.addEventListener('hashchange',()=>{if(!LIVE||ME)go()});
  if(!LIVE){go();return}
  document.getElementById('modeLine').textContent='Dữ liệu lưu trên Google Sheets';
