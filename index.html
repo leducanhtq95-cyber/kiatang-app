@@ -998,14 +998,64 @@ VIEWS['bao-gia']=()=>head('Báo giá','Giá tự lấy theo bảng giá của nh
  ${Q().map(q=>`<tr><td class="code">${q.id}</td><td><a href="#" data-act="openCust" data-id="${q.cust}">${esc(cust(q.cust).n)}</a><span class="sub">${esc(PL[cust(q.cust).pl].n)}</span></td><td class="num">${fd(q.date)}</td><td class="num">${fd(q.valid)}</td><td>v${q.ver}</td><td class="r num">${money(total(q).total)}</td><td>${pill(QS,q.status)}</td><td><div class="actions" style="justify-content:flex-end"><button class="btn sm" data-act="quotePdf" data-id="${q.id}">Xem PDF</button>${q.order?`<button class="btn sm" data-act="openOrder" data-id="${q.order}">Đơn ${q.order}</button>`:q.status!=='het_han'?`<button class="btn sm pri" data-act="quoteToOrder" data-id="${q.id}">Chuyển thành đơn</button>`:''}</div></td></tr>`).join('')}
  </tbody></table></div></div>`;
 
+// Vòng L: lọc danh sách đơn hàng (chỉ xem, không đổi dữ liệu)
+function ordFlt(){return{m:tab.ordM||'',f:tab.ordF||'',t:tab.ordT||'',
+ c:C().some(x=>x.id===tab.ordC)?tab.ordC:'',
+ s:own()?'':(tab.ordS||''),
+ ty:tab.ordTy||'',q:tab.ordQ||''}}
+function ordFilter(p){
+ p=p||{};const q=String(p.q||'').trim().toLowerCase();
+ if(!p.m&&p.f&&p.t&&p.t<p.f)return{list:[],err:'Đến ngày phải sau hoặc bằng Từ ngày'};
+ const list=O().filter(o=>{
+  const d=String(o.date||'').slice(0,10),c=cust(o.cust)||{};
+  if(p.m){if(d.slice(0,7)!==p.m)return false}
+  else{if(p.f&&d<p.f)return false;if(p.t&&d>p.t)return false}
+  if(p.c&&o.cust!==p.c)return false;
+  if(p.s&&c.staff!==p.s)return false;
+  if(p.ty&&String(c.type||'')!==p.ty)return false;
+  if(q&&!(String(o.id)+' '+String(o.ext||'')+' '+String(c.n||'')).toLowerCase().includes(q))return false;
+  return true});
+ return{list,err:''}}
+function ordSum(list){return{n:list.length,val:list.reduce((a,o)=>a+val(o),0),rec:list.reduce((a,o)=>a+receivable(o),0)}}
+function ordMonths(){const set=new Set(O().map(o=>String(o.date||'').slice(0,7)));set.add(CUR_M);if(tab.ordM)set.add(tab.ordM);
+ return[...set].filter(m=>/^\d{4}-\d{2}$/.test(m)).sort().reverse()}
+function ordTypes(){const out=[];const add=t=>{if(t&&!out.includes(t))out.push(t)};
+ catNames('ctypes').forEach(add);C().forEach(c=>add(c.type));add(tab.ordTy);return out}
+function ordStaffs(){const out=[];const add=k=>{if(k&&!out.includes(k))out.push(k)};
+ Object.keys(STAFF).forEach(add);C().forEach(c=>add(c.staff));return out}
 VIEWS['don-hang']=()=>{
  const cur=curTab('ord','all');const keys=['all','nhap','cho_xn','da_xn','xuat_mot_phan','xuat_kho','giao_mot_phan','dang_giao','hoan_tat'];
- const all=O(),list=all.filter(o=>cur==='all'||o.status===cur);
+ const F=ordFlt(),R=ordFilter(F),base=R.list,list=base.filter(o=>cur==='all'||o.status===cur),S=ordSum(list);
+ const has=!!(F.m||F.f||F.t||F.c||F.s||F.ty||F.q.trim());
+ const opt=(v,lab,sel)=>`<option value="${esc(v)}" ${v===sel?'selected':''}>${esc(lab)}</option>`;
  return head('Đơn hàng','Theo dõi toàn bộ quá trình: tạo đơn → xác nhận → xuất kho → giao hàng → thu tiền'+scopeNote(),`<button class="btn pri" data-act="newOrder">+ Tạo đơn hàng</button>`)+
- tabsHtml('ord',keys.map(k=>[k,k==='all'?'Tất cả':OS[k][0],k==='all'?all.length:all.filter(o=>o.status===k).length]))+
- `<div class="panel"><div class="tbl-wrap"><table><thead><tr><th>Mã đơn</th><th>Khách hàng</th><th>Ngày đặt</th><th class="r">Tổng tiền</th><th class="r">Còn phải thu</th><th>Hạn TT</th><th>Trạng thái</th></tr></thead><tbody>
- ${list.map(o=>`<tr class="click" data-act="openOrder" data-id="${o.id}"><td class="code">${o.id}</td><td><a href="#" data-act="openCust" data-id="${o.cust}">${esc(cust(o.cust).n)}</a><span class="sub">${o.lines.length} mặt hàng · ${esc(sInfo(cust(o.cust).staff).n)}</span></td><td class="num">${fd(o.date)}</td><td class="r num">${money(val(o))}</td><td class="r num">${receivable(o)?money(receivable(o)):'—'}</td><td class="num ${overdue(o)?'down':''}">${noDebt(o)?'<span class="muted">Lịch sử</span>':(['nhap','cho_xn'].includes(o.status)?'—':fd(o.due))}</td><td>${pill(OS,o.status)}</td></tr>`).join('')||'<tr><td colspan="7" class="muted" style="text-align:center;padding:30px">Không có đơn ở trạng thái này</td></tr>'}
+ tabsHtml('ord',keys.map(k=>[k,k==='all'?'Tất cả':OS[k][0],k==='all'?base.length:base.filter(o=>o.status===k).length]))+
+ `<div class="panel"><div class="filters">
+ <select id="ordM" aria-label="Lọc theo tháng"><option value="">Mọi tháng</option>${ordMonths().map(m=>opt(m,'Tháng '+m.slice(5)+'/'+m.slice(0,4),F.m)).join('')}</select>
+ <input type="date" id="ordF" aria-label="Từ ngày" title="Từ ngày" value="${esc(F.f)}">
+ <input type="date" id="ordT" aria-label="Đến ngày" title="Đến ngày" value="${esc(F.t)}">
+ <select id="ordC" aria-label="Khách hàng"><option value="">Tất cả khách hàng</option>${C().map(c=>opt(c.id,c.n,F.c)).join('')}</select>
+ ${own()?'':`<select id="ordS" aria-label="Nhân viên kinh doanh"><option value="">Tất cả nhân viên KD</option>${ordStaffs().map(k=>opt(k,sInfo(k).n,F.s)).join('')}</select>`}
+ <select id="ordTy" aria-label="Loại khách hàng"><option value="">Tất cả loại khách</option>${ordTypes().map(t=>opt(t,t,F.ty)).join('')}</select>
+ <input id="ordQ" placeholder="Tìm mã đơn, tên khách…" value="${esc(tab.ordQ||'')}">
+ ${has?'<button type="button" class="btn sm" data-act="ordReset">Xoá lọc</button>':''}
+ </div>
+ ${R.err?`<div class="note red" style="margin:0 14px 12px">${esc(R.err)}</div>`:''}
+ <div class="tbl-wrap"><table><thead><tr><th>Mã đơn</th><th>Khách hàng</th><th>Ngày đặt</th><th class="r">Tổng tiền</th><th class="r">Còn phải thu</th><th>Hạn TT</th><th>Trạng thái</th></tr></thead><tbody>
+ ${list.map(o=>`<tr class="click" data-act="openOrder" data-id="${o.id}"><td class="code">${o.id}</td><td><a href="#" data-act="openCust" data-id="${o.cust}">${esc(cust(o.cust).n)}</a><span class="sub">${o.lines.length} mặt hàng · ${esc(sInfo(cust(o.cust).staff).n)}</span></td><td class="num">${fd(o.date)}</td><td class="r num">${money(val(o))}</td><td class="r num">${receivable(o)?money(receivable(o)):'—'}</td><td class="num ${overdue(o)?'down':''}">${noDebt(o)?'<span class="muted">Lịch sử</span>':(['nhap','cho_xn'].includes(o.status)?'—':fd(o.due))}</td><td>${pill(OS,o.status)}</td></tr>`).join('')||`<tr><td colspan="7" class="muted" style="text-align:center;padding:30px">${has?'Không có đơn khớp bộ lọc':'Không có đơn ở trạng thái này'}</td></tr>`}
+ ${list.length?`<tr class="ord-sum" id="ordSum"><td><b>Cộng</b></td><td id="ordSumN">${S.n} đơn</td><td></td><td class="r num" id="ordSumV"><b>${money(S.val)}</b></td><td class="r num" id="ordSumR"><b>${money(S.rec)}</b></td><td></td><td></td></tr>`:''}
  </tbody></table></div></div>`
+};
+AFTER['don-hang']=()=>{
+ const e=id=>document.getElementById(id);
+ const m=e('ordM'),f=e('ordF'),t=e('ordT'),c=e('ordC'),st=e('ordS'),ty=e('ordTy'),q=e('ordQ');
+ if(m)m.onchange=()=>{tab.ordM=m.value;if(m.value){tab.ordF='';tab.ordT=''}render()};
+ if(f)f.onchange=()=>{tab.ordF=f.value;if(f.value)tab.ordM='';render()};
+ if(t)t.onchange=()=>{tab.ordT=t.value;if(t.value)tab.ordM='';render()};
+ if(c)c.onchange=()=>{tab.ordC=c.value;render()};
+ if(st)st.onchange=()=>{tab.ordS=st.value;render()};
+ if(ty)ty.onchange=()=>{tab.ordTy=ty.value;render()};
+ if(q)q.oninput=()=>{tab.ordQ=q.value;render();const n=e('ordQ');if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length)}};
 };
 
 VIEWS['xac-nhan']=()=>{
@@ -3142,6 +3192,10 @@ Object.assign(NEED,{editCust:'kh:E',saveObAll:'cn:E',ckPreview:'qt:E',ckRun:'qt:
 // Vòng K: hóa đơn từng phần, số đầu kỳ chưa xuất HĐ
 Object.assign(NEED,{invRec:'hd:E',doInvRec:'hd:E',voidInv:'hd:E',doVoidInv:'hd:E',saveInvOb:'hd:E',ioPick:'hd:V',hdReportXlsx:'hd:V'});
 ['invRec','makeInv','voidInv','ioPick','hdReportXlsx'].forEach(a=>READONLY_ACT.add(a));
+// Vòng L: lọc đơn hàng
+Object.assign(ACT,{ordReset:()=>{['ordM','ordF','ordT','ordC','ordS','ordTy','ordQ'].forEach(k=>{tab[k]=''});render()}});
+Object.assign(NEED,{ordReset:'dh:V'});
+READONLY_ACT.add('ordReset');
 
 const ARRS={CUSTOMERS,PRODUCTS,LOTS,MOVES,IMPORTS,CAMPAIGNS,ORDERS,EXPORTS,SHIPS,PAYMENTS,QUOTES,OPPS,LOANS,SAMPLES,LOGS,INVOICES,RETURNS,BRANDS,TEMPLATES,ISSUES};
 let TOKEN=null,ME=null;try{TOKEN=localStorage.getItem('kt_token')}catch(e){}
