@@ -3166,9 +3166,31 @@ ACT.saveExpDone=d=>{const e=EXPORTS.find(x=>x.id===d.id),o=expDoneOk(e);if(!o)re
  const st0=o.status,st=syncOrderStatus(o);
  o.history.push({at:nowStr(),by,t:'Sửa phiếu xuất đã xuất '+e.id+': '+t+'. Lý do: '+r.reason});log('Sửa phiếu xuất đã xuất '+e.id+': '+t+'. Lý do: '+r.reason);
  closeModal();toast('Đã sửa phiếu xuất '+e.id+(st!==st0?' · đơn chuyển sang '+((OS[st]||[st])[0]):''));render();ACT.exportPdf({id:e.id})};
+// Vòng Q: đổi kho ở Sửa đơn đã duyệt thì phiếu xuất tự xuất lại theo kho mới (làm đủ hoặc không làm gì)
+// wm = {chỉ số dòng cũ: kho mong muốn}; chạy khi o.lines còn là bản cũ
+function postWhSync(o,wm){const plans=[],fail=m=>{for(let k=plans.length-1;k>=0;k--)plans[k].undo();return{plans:[],err:m}};
+ for(const e of EXPORTS.filter(z=>z.order===o.id&&!z.hist&&z.status==='da_xuat')){
+  const al=(e.alloc||[]).filter(a=>!a.short&&(+a.qty||0)>0);if(!al.length)continue;
+  const bySku={};expLines(e,o).forEach(x=>{const l=o.lines[x.i];if(l)(bySku[l.sku]=bySku[l.sku]||[]).push(x)});
+  const rows=[];let need=false,fixed=false;
+  for(const sku of Object.keys(bySku)){const xs=bySku[sku];
+   if(xs.some(x=>{const w=wm[x.i]||'';return w&&al.some(a=>a.sku===sku&&a.wh!==w)})){need=true;xs.forEach(x=>rows.push({i:x.i,qty:+x.qty,w:wm[x.i]||'',lot:''}))}
+   else al.filter(a=>a.sku===sku).forEach(a=>{rows.push({i:xs[0].i,qty:+a.qty,w:a.wh,lot:a.lot});fixed=true})}
+  if(!need)continue;
+  const res=reallocDone(e,o,rows);
+  if(res.err){let m=res.err;const g={};rows.forEach(r=>{if(r.lot||!r.w)return;const k=o.lines[r.i].sku+'|'+r.w;g[k]=g[k]||{sku:o.lines[r.i].sku,w:r.w,q:0};g[k].q+=r.qty});
+   for(const f of Object.values(g)){const av=LOTS.filter(z=>z.sku===f.sku&&z.wh===f.w).reduce((t,z)=>t+(+z.qty||0),0)+al.filter(a=>a.sku===f.sku&&a.wh===f.w).reduce((t,a)=>t+(+a.qty||0),0);
+    if(f.q>av){m=`${f.sku}: ${WH[f.w]||f.w} chỉ còn ${av}, cần ${f.q}`;break}}
+   return fail(m+' – chưa lưu')}
+  plans.push({e,rows,out:res.alloc,old:al.map(a=>({...a})),fixed,undo:res.undo})}
+ return{plans}}
+function postPendSync(o,wm){return EXPORTS.filter(z=>z.order===o.id&&!z.hist&&z.status==='cho_xuat').map(e=>{const L=expLines(e,o);
+  const need=L.some(x=>{const l=o.lines[x.i],w=wm[x.i]||'';if(!l||!w)return false;
+   if(e.manual)return(e.alloc||[]).some(a=>!a.short&&a.sku===l.sku&&a.wh!==w);return(e.whSel||l.wh||'')!==w});
+  if(!need)return null;const ws=L.map(x=>wm[x.i]||'');return{e,w:ws.length&&ws.every(w=>w&&w===ws[0])?ws[0]:''}}).filter(Boolean)}
 // ----- P2: sửa đơn đã duyệt / hoàn thành -----
 function postNote(o){const a=o.edits||[];if(!a.length)return'';const l=a[a.length-1];return`<div class="note gold">Đã sửa sau duyệt ${a.length} lần · lần cuối ${esc(fdt(l.at))} · ${esc(l.by)} · Lý do: ${esc(l.reason||'')}</div>`}
-function postBlock(){return`<div class="note">Ngày phát sinh ${esc(fd(draft.date))} – không đổi khi sửa sau duyệt. Phiếu xuất không tự đổi theo: muốn giảm SL thì sửa phiếu xuất trước, muốn tăng thì bấm "Lập phiếu xuất tiếp".</div><div class="form"><label class="field full">Lý do sửa (bắt buộc)<input id="fPostR" maxlength="200" value="${esc(draft.postR||'')}" placeholder="VD: Khách đổi giá theo thoả thuận mới"></label></div>`}
+function postBlock(){return`<div class="note">Ngày phát sinh ${esc(fd(draft.date))} – không đổi khi sửa sau duyệt. Đổi kho xuất thì phiếu đã xuất tự xuất lại sang kho mới (thiếu hàng thì không lưu). Số lượng thì phiếu xuất không tự đổi theo: muốn giảm SL thì sửa phiếu xuất trước, muốn tăng thì bấm "Lập phiếu xuất tiếp".</div><div class="form"><label class="field full">Lý do sửa (bắt buộc)<input id="fPostR" maxlength="200" value="${esc(draft.postR||'')}" placeholder="VD: Khách đổi giá theo thoả thuận mới"></label></div>`}
 ACT.editOrderPost=d=>{const o=ord(d.id);if(!o)return;
  if(!POST.includes(o.status)){toast('Đơn nháp/chờ xác nhận dùng Sửa đơn');return}
  if(!canEditPost(o)){toast('Bạn không được sửa đơn đã duyệt');return}
@@ -3203,7 +3225,10 @@ ACT.saveOrderPost=d=>{if(!draft||!draft.post)return;
  if((+o.disc||0)!==dsc)chg.push('CK đơn '+(+o.disc||0)+'% → '+dsc+'%');
  if(String(o.note||'')!==String(draft.note||''))chg.push('ghi chú');
  if(String(o.brand||'')!==String(draft.brand||''))chg.push('thương hiệu');
- if(!chg.length){toast('Không có thay đổi');return}
+ const wm={};draft.lines.forEach(l=>{if(l.oi!=null)wm[l.oi]=l.wh||''});
+ const sy=postWhSync(o,wm);if(sy.err){toast(sy.err);return}
+ const pend=postPendSync(o,wm);
+ if(!chg.length&&!sy.plans.length&&!pend.length){toast('Không có thay đổi');return}
  const v0=val(o),by=ROLES[ROLE].u;
  const full=a=>{if(a.order===o.id&&!Array.isArray(a.lines))a.lines=o.lines.map((l,i)=>({i,qty:+l.qty||0}))};
  EXPORTS.forEach(full);SHIPS.forEach(full);
@@ -3211,9 +3236,17 @@ ACT.saveOrderPost=d=>{if(!draft||!draft.post)return;
  const re=a=>{if(a.order!==o.id)return;a.lines=(a.lines||[]).filter(z=>map[+z.i]!==undefined).map(z=>({...z,i:map[+z.i]}))};
  EXPORTS.forEach(re);SHIPS.forEach(re);RETURNS.forEach(re);
  o.lines=nl;o.disc=dsc;o.note=String(draft.note||'');o.brand=draft.brand||'';
+ const syT=[];
+ sy.plans.forEach(p=>{const e=p.e,diff={},add=(a,k)=>{const q=a.sku+'|'+a.lot+'|'+a.wh;diff[q]=diff[q]||{sku:a.sku,lot:a.lot,wh:a.wh,d:0};diff[q].d+=k*(+a.qty||0)};
+  p.out.forEach(a=>add(a,1));p.old.forEach(a=>add(a,-1));
+  Object.values(diff).filter(x=>x.d!==0).forEach(x=>MOVES.unshift({at:nowStr(),type:'Xuất',sku:x.sku,lot:x.lot,qty:-x.d,wh:x.wh,ref:e.id,by,note:'Sửa đơn sau duyệt: đổi kho xuất',edit:1}));
+  const w0=whList(e);e.alloc=p.out;e.wh=(p.out[0]||{}).wh||e.wh;delete e.whSel;delete e.picked;if(p.fixed)e.manual=true;else delete e.manual;
+  const tt=e.id+' xuất lại: '+(w0||'?')+' → '+(whList(e)||'?');syT.push(tt);
+  (e.edits=e.edits||[]).push({at:nowStr(),by,t:'Đổi kho xuất theo Sửa đơn: '+tt,reason})});
+ pend.forEach(p=>{const e=p.e;if(p.w){e.whSel=p.w;e.wh=p.w}else delete e.whSel;delete e.manual;e.alloc=expAlloc(e,o,false);syT.push(e.id+' đổi kho chờ xuất: '+(p.w?WH[p.w]:'theo từng dòng'))});
  const st=syncOrderStatus(o),mv=trimPaid(o),v1=val(o);
  if(Math.abs(v1-v0)>0.5)ordInvs(o).forEach(x=>{x.adj=true});
- const t=chg.join('; ');
+ const t=chg.concat(syT).join('; ');
  (o.edits=o.edits||[]).push({at:nowStr(),by,t,reason});
  o.history.push({at:nowStr(),by,t:'Sửa đơn sau duyệt: '+t+'. Lý do: '+reason});log('Sửa đơn sau duyệt '+o.id+': '+t+'. Lý do: '+reason);
  const left=orderProgress(o).reduce((s,p)=>s+p.leftExp,0);
