@@ -233,6 +233,7 @@ svg.chart text.val{fill:var(--ink);font-weight:600}
 .form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .field{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--ink-2);font-weight:500}
 .field.full{grid-column:1/-1}
+#shVtp[hidden]{display:none}
 .lines td{padding:6px 6px}
 .lines select,.lines input{width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:var(--surface)}
 .lines input[type=number]{width:80px;text-align:right}
@@ -1109,7 +1110,7 @@ VIEWS['giao-hang']=()=>{
  return head('Giao hàng','Theo dõi đơn vị vận chuyển, mã vận đơn và tiến độ giao nhận')+
  (waiting.length?`<div class="panel" style="margin-bottom:16px"><div class="panel-h"><h3>Đã xuất kho, chờ giao</h3><span class="pill p-gold">${waiting.length}</span></div><div class="tbl-wrap"><table><tbody>${waiting.map(e=>{const o=ord(e.order),c=cust(o.cust)||{},sq=expSeq(e);return`<tr><td class="code">${e.id}<span class="sub">Đơn ${o.id}${sq.n>1?' · lần '+sq.k+'/'+sq.n:''}</span></td><td>${esc(c.n)}<span class="sub">${esc(c.addr)}</span></td><td class="r num">${expQty(e,o)}</td><td class="r"><button class="btn sm pri" data-act="newShip" data-id="${o.id}" data-e="${e.id}">Tạo vận đơn</button></td></tr>`}).join('')}</tbody></table></div></div>`:'')+
  `<div class="panel"><div class="panel-h"><h3>Vận đơn</h3></div><div class="tbl-wrap"><table><thead><tr><th>Mã</th><th>Đơn hàng</th><th>Đơn vị vận chuyển</th><th>Mã vận đơn</th><th>Ngày gửi</th><th>Dự kiến</th><th class="r">Phí</th><th>Trạng thái</th><th></th></tr></thead><tbody>
- ${SH().map(s=>{const o=ord(s.order);return`<tr><td class="code">${s.id}</td><td><a href="#" data-act="openOrder" data-id="${o.id}">${o.id}</a><span class="sub">${esc(cust(o.cust).n)}${s.exp?' · phiếu '+esc(s.exp):''}</span></td><td>${esc(s.carrier)}</td><td class="num">${esc(s.code)}</td><td class="num">${fd(s.date)}</td><td class="num">${fd(s.eta)}</td><td class="r num">${s.fee?money(s.fee):'—'}</td><td>${pill(SS,s.status)}${s.recv?`<span class="sub">Người nhận: ${esc(s.recv)}</span>`:''}</td><td>${s.status==='dang_giao'?`<div class="actions" style="justify-content:flex-end"><button class="btn sm warn" data-act="shipFail" data-id="${s.id}">Thất bại</button><button class="btn sm pri" data-act="shipDone" data-id="${s.id}">Đã giao</button></div>`:''}</td></tr>`}).join('')}
+ ${SH().map(s=>{const o=ord(s.order);return`<tr><td class="code">${s.id}</td><td><a href="#" data-act="openOrder" data-id="${o.id}">${o.id}</a><span class="sub">${esc(cust(o.cust).n)}${s.exp?' · phiếu '+esc(s.exp):''}</span></td><td>${esc(s.carrier)}</td><td class="num">${s.code?esc(s.code):'—'}</td><td class="num">${fd(s.date)}</td><td class="num">${fd(s.eta)}</td><td class="r num">${s.fee?money(s.fee):'—'}</td><td>${s.vtp&&s.vtp.huy?'<span class="pill p-red">Đã huỷ vận đơn</span>':pill(SS,s.status)}${s.recv?`<span class="sub">Người nhận: ${esc(s.recv)}</span>`:''}</td><td>${s.status==='dang_giao'||(s.vtp&&!s.vtp.huy)?`<div class="actions" style="justify-content:flex-end">${s.vtp&&!s.vtp.huy?`<button class="btn sm" data-act="vtpPrint" data-code="${esc(s.vtp.code)}">In nhãn</button>${s.status==='dang_giao'?`<button class="btn sm warn" data-act="vtpCancelAsk" data-id="${s.id}">Huỷ VTP</button>`:''}`:''}${s.status==='dang_giao'?`<button class="btn sm warn" data-act="shipFail" data-id="${s.id}">Thất bại</button><button class="btn sm pri" data-act="shipDone" data-id="${s.id}">Đã giao</button>`:''}</div>`:''}</td></tr>`}).join('')}
  </tbody></table></div></div>`
 };
 
@@ -1316,7 +1317,7 @@ VIEWS['bao-cao']=()=>{
 
 VIEWS['quan-tri']=()=>{
  let t=curTab('qt','ct');let body='';const ED=allowed('qt:E');if((t==='xd'||t==='ck')&&ROLE!=='ad'){t='ct';tab.qt='ct'}
- if(t==='nh'&&!ED){t='ct';tab.qt='ct'}
+ if((t==='nh'||t==='vc')&&!ED){t='ct';tab.qt='ct'}
  if(t==='nd')body=`<div class="note" style="margin-bottom:12px">Mỗi người dùng có <b>tên đăng nhập và mật khẩu riêng</b>, không cần Gmail. Tạo tài khoản rồi gửi cho nhân viên: <b>link app + tên đăng nhập + mật khẩu</b>. Nhân viên bấm vào tên mình ở góc trên để đổi mật khẩu.</div>
  <div class="panel"><div class="tbl-wrap"><table><thead><tr><th>Tên đăng nhập</th><th>Họ tên</th><th>Vai trò</th><th>Trạng thái</th><th></th></tr></thead><tbody>${USERS.map(u=>`<tr><td class="code">${esc(u.u)}</td><td style="display:flex;gap:10px;align-items:center"><span class="avatar">${initials(u.n||u.u)}</span>${esc(u.n)}</td><td>${ROLES[u.r]?ROLES[u.r].t:u.r}</td><td>${u.on===false?'<span class="pill p-red">Đã khoá</span>':'<span class="pill p-green">Hoạt động</span>'}</td><td class="r"><button class="btn sm" data-act="editAccount" data-id="${esc(u.u)}">Sửa / đặt lại mật khẩu</button></td></tr>`).join('')||'<tr><td colspan="5" class="muted">Chưa có tài khoản</td></tr>'}</tbody></table></div>
  <div class="panel-b" style="border-top:1px solid var(--line)"><button class="btn pri" data-act="newAccount">+ Tạo tài khoản</button></div></div>`;
@@ -1336,17 +1337,19 @@ VIEWS['quan-tri']=()=>{
  ${LIVE&&SETTINGS._sheetUrl?`<p style="font-size:13px;margin:0">Dữ liệu gốc nằm trên Google Sheets: <a href="${esc(SETTINGS._sheetUrl)}" target="_blank" rel="noopener">mở file dữ liệu</a> (chỉ chủ tài khoản Google mở được).</p>`:''}</div>
  <div class="panel"><div class="panel-h"><h3>Dữ liệu hiện có</h3></div><div class="tbl-wrap"><table><tbody>${cnt.map(([n,a])=>`<tr><td>${n}</td><td class="r num">${a.length}</td></tr>`).join('')}</tbody></table></div></div></div>`}
  if(t==='dm')body=catTabHtml(ED);
+ if(t==='vc')body=vtpTabHtml();
  if(t==='th')body=brandTabHtml(ED);
  if(t==='bm')body=formTabHtml(ED);
  if(t==='xd')body=delTabHtml();
  if(t==='ck')body=cutTabHtml();
  if(t==='nh')body=histTabHtml();
  if(t==='nk')body=`<div class="panel"><div class="tbl-wrap"><table><thead><tr><th>Thời gian</th><th>Người dùng</th><th>Thao tác</th></tr></thead><tbody>${LOGS.map(l=>`<tr><td class="num">${fdt(l.at)}</td><td>${esc(l.u)}</td><td>${esc(l.a)}</td></tr>`).join('')}</tbody></table></div></div>`;
- return head('Quản trị hệ thống','Thông tin công ty, danh mục, biểu mẫu chứng từ, người dùng, phân quyền và lịch sử thao tác')+tabsHtml('qt',[['ct','Thông tin công ty'],['dm','Danh mục'],['th','Thương hiệu',BRANDS.length],['bm','Biểu mẫu chứng từ'],['nd','Tài khoản người dùng',USERS.length],['pq','Phân quyền'],['sl','Sao lưu dữ liệu'],['nk','Nhật ký thao tác',LOGS.length],...(ED?[['nh','Nhập dữ liệu lịch sử']]:[]),...(ROLE==='ad'?[['xd','Xoá dữ liệu'],['ck','Chốt công nợ đầu kỳ']]:[])])+body
+ return head('Quản trị hệ thống','Thông tin công ty, danh mục, biểu mẫu chứng từ, người dùng, phân quyền và lịch sử thao tác')+tabsHtml('qt',[['ct','Thông tin công ty'],['dm','Danh mục'],['th','Thương hiệu',BRANDS.length],['bm','Biểu mẫu chứng từ'],['nd','Tài khoản người dùng',USERS.length],['pq','Phân quyền'],['sl','Sao lưu dữ liệu'],['nk','Nhật ký thao tác',LOGS.length],...(ED?[['vc','Vận chuyển'],['nh','Nhập dữ liệu lịch sử']]:[]),...(ROLE==='ad'?[['xd','Xoá dữ liệu'],['ck','Chốt công nợ đầu kỳ']]:[])])+body
 };
 
 function ensureStaff(u){if(u.r!=='kd')return;const st=u.st||u.u;u.st=st;STAFF[st]=u.n;STAFF_INFO[st]=Object.assign(STAFF_INFO[st]||{phone:'',mail:'',area:'',target:0},{n:u.n})}
 AFTER['quan-tri']=()=>{
+ if(document.getElementById('vtSt'))vtpLoad().then(vtpTabUpd);
  document.querySelectorAll('.pSel').forEach(s=>s.onchange=()=>{const r=s.dataset.r,f=s.dataset.f,v=+s.value;PERM[r][f]=v;s.className='pSel lv'+v;log(`Phân quyền: ${ROLES[r].t} – ${FUNCS.find(x=>x[0]===f)[1]}: ${LV[v]}`);toast(`${ROLES[r].t} · ${FUNCS.find(x=>x[0]===f)[1]}: ${LV[v]}`);renderNav();persist()});
  const bk=document.getElementById('bmK');if(bk)bk.onchange=()=>{tab.bmK=bk.value;tab.bmT='std';tab.bmPB='';render()};
  const bt=document.getElementById('bmT');if(bt)bt.onchange=()=>{tab.bmT=bt.value;tab.bmPB='';render()};
@@ -1384,7 +1387,7 @@ function linesTable(lines){return`<div class="tbl-wrap"><table><thead><tr><th>M�
 function totalsHtml(o){const t=total(o);return`<div class="totals"><span>Cộng tiền hàng (chưa thuế)</span><span class="num">${money(t.sub)}</span>${t.disc?`<span>Chiết khấu ${o.disc}%</span><span class="num">−${money(t.disc)}</span>`:''}${vatRows(t).map(([a,b])=>`<span>${a}</span><span class="num">${money(b)}</span>`).join('')}<span class="big">Tổng thanh toán</span><span class="num big">${money(t.total)}</span></div>`}
 
 function openOrder(id){const o=ord(id),c=cust(o.cust),stIdx=o.approvals.findIndex(a=>a.state!=='duyet');const exs=EXPORTS.filter(e=>e.order===id).slice().reverse(),shs=SHIPS.filter(s=>s.order===id).slice().reverse(),pays=PAYMENTS.filter(p=>(p.alloc||[]).some(a=>a.order===id)),rets=RETURNS.filter(r=>r.order===id),ivs=ordInvs(o),iu=invUnit(o);
- const docs=[o.quote&&['Báo giá',o.quote,'quotePdf'],...exs.map(e=>['Phiếu xuất kho ('+(ES[e.status]||[e.status])[0]+')',e.id,'exportPdf']),...shs.map(s=>['Vận đơn',s.id+' · '+s.code+' · '+(SS[s.status]||[s.status])[0],'']),...pays.map(p=>['Phiếu thu',p.id+' · '+money(p.alloc.filter(a=>a.order===id).reduce((s,a)=>s+a.amount,0))+(p.alloc.length>1||unalloc(p)?' (trong phiếu '+money(p.amount)+')':''),'']),...rets.map(r=>['Hàng trả lại',r.id,'retPdf']),...ivs.map(x=>[x.status==='da_xuat'?'Hóa đơn'+(x.no?' số '+esc((x.sym?x.sym+' ':'')+x.no):''):'Đề nghị xuất HĐ',x.id,'invPdf'])].filter(Boolean);
+ const docs=[o.quote&&['Báo giá',o.quote,'quotePdf'],...exs.map(e=>['Phiếu xuất kho ('+(ES[e.status]||[e.status])[0]+')',e.id,'exportPdf']),...shs.map(s=>['Vận đơn',s.id+(s.code?' · '+s.code:'')+' · '+(SS[s.status]||[s.status])[0],'']),...pays.map(p=>['Phiếu thu',p.id+' · '+money(p.alloc.filter(a=>a.order===id).reduce((s,a)=>s+a.amount,0))+(p.alloc.length>1||unalloc(p)?' (trong phiếu '+money(p.amount)+')':''),'']),...rets.map(r=>['Hàng trả lại',r.id,'retPdf']),...ivs.map(x=>[x.status==='da_xuat'?'Hóa đơn'+(x.no?' số '+esc((x.sym?x.sym+' ':'')+x.no):''):'Đề nghị xuất HĐ',x.id,'invPdf'])].filter(Boolean);
  let foot=`<button class="btn" data-act="close">Đóng</button><button class="btn" data-act="orderPdf" data-id="${id}">In đơn hàng</button>`;
  if(['nhap','cho_xn'].includes(o.status))foot+=`<button class="btn" data-act="editOrder" data-id="${id}">Sửa đơn</button>`;
  if(canEditPost(o))foot+=`<button class="btn" data-act="editOrderPost" data-id="${id}">Sửa đơn đã duyệt</button>`;
@@ -1911,9 +1914,14 @@ const ACT={
   if(!commitAlloc(e,o))return;e.status='da_xuat';e.at=nowStr();const st=syncOrderStatus(o);e.alloc.forEach(a=>MOVES.unshift({at:nowStr(),type:'Xuất',sku:a.sku,lot:a.lot,qty:-a.qty,wh:a.wh,ref:e.id,by:ROLES[ROLE].u}));
   o.history.push({at:nowStr(),by:ROLES[ROLE].u,t:'Xuất kho theo phiếu '+e.id+(st==='xuat_mot_phan'?' (xuất một phần)':'')});log('Xác nhận xuất kho '+e.id);closeModal();toast(st==='xuat_mot_phan'?'Đã xuất kho một phần. Đơn còn '+orderProgress(o).reduce((s,p)=>s+p.leftExp,0)+' đơn vị phải xuất.':'Đã xuất kho. Tồn kho đã được trừ theo lô.');render()},
  newShip:d=>{const o=ord(d.id);if(!o)return;const list=EXPORTS.filter(e=>e.order===o.id&&e.status==='da_xuat'&&!expShip(e)),cur=list.some(e=>e.id===d.e)?d.e:(list[0]||{}).id;
-  modal('Tạo vận đơn cho '+o.id,`${list.length?'':'<div class="note red">Đơn chưa có phiếu xuất nào đã xuất kho mà chưa giao. Xác nhận xuất kho trước khi tạo vận đơn.</div>'}<div class="form"><label class="field full">Giao theo phiếu xuất<select id="shE">${list.map(e=>`<option value="${esc(e.id)}" ${e.id===cur?'selected':''}>${esc(e.id)} · ${expLinesText(e,o)}</option>`).join('')}</select></label><label class="field">Đơn vị vận chuyển<select id="shC">${catOpts('carriers','')}</select></label><label class="field">Mã vận đơn<input id="shCode" value="VTP ${Math.floor(1e9+Math.random()*9e9)}"></label><label class="field">Phí vận chuyển (₫)<input id="shFee" type="number" value="65000"></label><label class="field">Dự kiến giao<input id="shEta" type="date" value="${addDays(TODAY,2)}"></label></div>`,`<button class="btn" data-act="close">Huỷ</button>${list.length?`<button class="btn pri" data-act="saveShip" data-id="${o.id}">Tạo vận đơn</button>`:''}`)},
+  modal('Tạo vận đơn cho '+o.id,`${list.length?'':'<div class="note red">Đơn chưa có phiếu xuất nào đã xuất kho mà chưa giao. Xác nhận xuất kho trước khi tạo vận đơn.</div>'}<div class="form"><label class="field full">Giao theo phiếu xuất<select id="shE">${list.map(e=>`<option value="${esc(e.id)}" ${e.id===cur?'selected':''}>${esc(e.id)} · ${expLinesText(e,o)}</option>`).join('')}</select></label><label class="field">Đơn vị vận chuyển<select id="shC">${catOpts('carriers','')}</select></label><div class="field">Đơn vị chưa có trong danh sách<div style="display:flex;gap:8px;flex-wrap:wrap"><input id="shCNew" placeholder="Tên đơn vị mới" aria-label="Tên đơn vị mới" style="flex:1;min-width:120px"><button type="button" class="btn" data-act="shipCarrierAdd">+ Thêm đơn vị mới</button></div></div><label class="field">Mã vận đơn<input id="shCode" placeholder="Để trống nếu xe công ty"></label><label class="field">Phí vận chuyển (₫)<input id="shFee" type="number" min="0" value="0"></label><label class="field">Dự kiến giao<input id="shEta" type="date" value="${addDays(TODAY,2)}"></label><div id="shVtp" class="field full" data-order="${esc(o.id)}" hidden></div></div>`,`<button class="btn" data-act="close">Huỷ</button>${list.length?`<button class="btn pri" data-act="saveShip" data-id="${o.id}">Tạo vận đơn</button>`:''}`);
+  ['shC','shE'].forEach(i=>{const el=document.getElementById(i);if(el)el.onchange=shipVtpUpd});shipVtpUpd();if(VTP_BUSY)vtpBusy(true);
+  vtpLoad().then(shipVtpUpd)},
  saveShip:d=>{const o=ord(d.id);if(!o)return;const eid=(document.getElementById('shE')||{}).value,e=EXPORTS.find(x=>x.id===eid&&x.order===o.id&&x.status==='da_xuat'&&!expShip(x));if(!e){toast('Chọn phiếu xuất đã xuất kho, chưa giao');return}
-  const s={id:nextId('VD',SHIPS),order:o.id,carrier:document.getElementById('shC').value,code:document.getElementById('shCode').value,fee:+document.getElementById('shFee').value,date:TODAY,eta:document.getElementById('shEta').value,status:'dang_giao',exp:e.id,lines:expLines(e,o).map(x=>({i:x.i,qty:+x.qty||0}))};SHIPS.unshift(s);o.ship=s.id;syncOrderStatus(o);o.history.push({at:nowStr(),by:ROLES[ROLE].u,t:'Giao cho '+s.carrier+' – '+s.code+' (phiếu '+e.id+')'});log('Tạo vận đơn '+s.id);closeModal();toast('Đã tạo vận đơn '+s.id);render()},
+  if(VTP_BUSY){toast('Đang xử lý với Viettel Post, đợi một chút');return}
+  const carrier=document.getElementById('shC').value,code=document.getElementById('shCode').value.trim();
+  if(isVtp(carrier)&&VTP&&VTP.connected&&!code){toast('Nhập mã vận đơn, hoặc dùng nút Tạo vận đơn Viettel Post');return}
+  const s=shipPush(o,e,{carrier,code,fee:Math.max(0,+document.getElementById('shFee').value||0),eta:document.getElementById('shEta').value});closeModal();toast('Đã tạo vận đơn '+s.id);render()},
  shipDone:d=>{const s=SHIPS.find(x=>x.id===d.id),o=s&&ord(s.order);if(!o)return;s.status='da_giao';s.recv=String((cust(o.cust)||{}).contact||'').replace(/^(Anh|Chị|Mr\.)\s/,'');const st=syncOrderStatus(o);o.history.push({at:nowStr(),by:ROLES[ROLE].u,t:'Giao hàng thành công'+(s.exp?' – phiếu '+s.exp:'')});log('Giao thành công '+s.id);toast(st==='hoan_tat'?'Đơn '+o.id+' đã giao xong':'Đã giao vận đơn '+s.id+' · đơn '+o.id+' còn phải giao '+orderProgress(o).reduce((a,p)=>a+p.leftDel,0));render()},
  shipFail:d=>{const s=SHIPS.find(x=>x.id===d.id);s.status='that_bai';syncOrderStatus(ord(s.order));ord(s.order).history.push({at:nowStr(),by:ROLES[ROLE].u,t:'Giao thất bại – chờ giao lại'});log('Giao thất bại '+s.id);toast('Đã ghi nhận giao thất bại');render()},
  pay:d=>{const o=ord(d.id),r=Math.max(0,val(o)-o.paid);modal('Thu tiền đơn '+o.id,`<dl class="kv"><dt>Khách hàng</dt><dd>${esc(cust(o.cust).n)}</dd><dt>Còn phải thu</dt><dd class="num">${money(r)}</dd></dl><div class="form"><label class="field">Số tiền thu (₫)<input id="payAmt" type="number" value="${r}" max="${r}"></label><label class="field">Hình thức<select id="payM"><option>Chuyển khoản</option><option>Tiền mặt</option></select></label><label class="field">Ngày thu<input id="payD" type="date" value="${TODAY}"></label></div>`,`<button class="btn" data-act="close">Huỷ</button><button class="btn pri" data-act="doPay" data-id="${o.id}">Lập phiếu thu</button>`)},
@@ -2085,6 +2093,7 @@ function expLines(e,o){if(e&&Array.isArray(e.lines))return e.lines.filter(x=>x&&
 function shipLines(s,o){if(s&&Array.isArray(s.lines))return s.lines.filter(x=>x&&+x.qty>0);return o?o.lines.map((l,i)=>({i,qty:+l.qty||0})):[]}
 function expSkuLines(e,o){const m={};expLines(e,o).forEach(x=>{const l=o&&o.lines[x.i];if(!l)return;m[l.sku]=(m[l.sku]||0)+(+x.qty||0)});return Object.keys(m).map(sku=>({sku,qty:m[sku]})).filter(x=>x.qty>0)}
 function expQty(e,o){return expLines(e,o).reduce((s,x)=>s+(+x.qty||0),0)}
+function shipPush(o,e,x){const s={id:nextId('VD',SHIPS),order:o.id,carrier:x.carrier,code:x.code,fee:x.fee,date:TODAY,eta:x.eta,status:'dang_giao',exp:e.id,lines:expLines(e,o).map(x=>({i:x.i,qty:+x.qty||0}))};if(x.vtp)s.vtp=x.vtp;SHIPS.unshift(s);o.ship=s.id;syncOrderStatus(o);o.history.push({at:nowStr(),by:ROLES[ROLE].u,t:'Giao cho '+s.carrier+(s.code?' – '+s.code:'')+' (phiếu '+e.id+')'});log('Tạo vận đơn '+s.id);return s}
 function expShip(e){return SHIPS.find(s=>s.order===e.order&&s.status!=='that_bai'&&(!s.exp||s.exp===e.id))}
 function expSeq(e){const a=EXPORTS.filter(x=>x.order===e.order).reverse();return{k:a.indexOf(e)+1,n:a.length}}
 function orderProgress(o){const n=o.lines.length,z=()=>o.lines.map(()=>0),ex=z(),pend=z(),dl=z(),tr=z();
@@ -2500,7 +2509,7 @@ const DEL_TYPES={
    const ex=EXPORTS.filter(e=>e.order===r.id),sh=SHIPS.filter(s=>s.order===r.id),pays=PAYMENTS.filter(p=>(p.alloc||[]).some(a=>a.order===r.id));
    if(!['nhap','cho_xn'].includes(r.status))w.push('Đơn đang ở trạng thái "'+(OS[r.status]||[r.status])[0]+'"');
    ex.forEach(e=>w.push('Xoá phiếu xuất '+e.id+(e.status==='da_xuat'?' và hoàn lại tồn kho các lô đã xuất':'')));
-   sh.forEach(s=>w.push('Xoá vận đơn '+s.id));
+   sh.forEach(s=>w.push('Xoá vận đơn '+s.id+(s.vtp&&!s.vtp.huy&&s.status==='dang_giao'?'. Chỉ xoá trong phần mềm, KHÔNG huỷ trên Viettel Post':'')));
    if(pays.length)w.push('Gỡ phân bổ thu tiền khỏi đơn ('+idList(pays)+'): '+money(r.paid||0)+' trở thành tiền thu trước chưa phân bổ của khách');
    return{block:b,warn:w}},
   run:r=>{EXPORTS.filter(e=>e.order===r.id).forEach(e=>{if(e.status==='da_xuat')restoreAlloc(e.alloc);rmMoves(e.id);rm(EXPORTS,e)});
@@ -2532,8 +2541,8 @@ const DEL_TYPES={
    if(o){const rest=EXPORTS.filter(e=>e.order===o.id);
     if(!rest.length){o.status='cho_xn';if(o.approvals&&o.approvals[2])Object.assign(o.approvals[2],{state:'cho',by:'',at:'',note:''});delete o.exportId;histOrd(o,'Xoá phiếu xuất '+r.id+', chờ Kho duyệt lại')}
     else{if(o.exportId===r.id)o.exportId=rest[0].id;syncOrderStatus(o);histOrd(o,'Xoá phiếu xuất '+r.id+(r.status==='da_xuat'?', hoàn lại tồn kho':''))}}}},
- ship:{n:'vận đơn',arr:SHIPS,key:r=>r.id,desc:r=>'Đơn '+r.order+' · '+r.carrier+' · '+r.code,date:r=>r.date,
-  check:r=>{const o=ord(r.order);return{block:[],warn:['Gỡ vận đơn khỏi đơn '+r.order+(o&&['dang_giao','hoan_tat','giao_mot_phan'].includes(o.status)?'; trạng thái đơn được tính lại theo số đã giao':'')]}},
+ ship:{n:'vận đơn',arr:SHIPS,key:r=>r.id,desc:r=>'Đơn '+r.order+' · '+r.carrier+(r.code?' · '+r.code:''),date:r=>r.date,
+  check:r=>{const o=ord(r.order);return{block:[],warn:['Gỡ vận đơn khỏi đơn '+r.order+(o&&['dang_giao','hoan_tat','giao_mot_phan'].includes(o.status)?'; trạng thái đơn được tính lại theo số đã giao':''),...(r.vtp&&!r.vtp.huy&&r.status==='dang_giao'?['Chỉ xoá trong phần mềm, KHÔNG huỷ trên Viettel Post']:[])]}},
   run:r=>{const o=ord(r.order);rm(SHIPS,r);if(o){if(o.ship===r.id){const s2=SHIPS.find(s=>s.order===o.id);if(s2)o.ship=s2.id;else delete o.ship}syncOrderStatus(o);histOrd(o,'Xoá vận đơn '+r.id)}}},
  issue:{n:'phiếu xuất khác',arr:ISSUES,key:r=>r.id,desc:r=>(IK[r.kind]||[r.kind])[0]+' · '+(r.who||'')+' · '+issueQty(r)+' đơn vị · '+money(issueVal(r)),date:r=>r.date,
   check:r=>({block:[],warn:r.status==='da_xuat'?['Hoàn lại tồn kho các lô đã xuất ('+issueQty(r)+' đơn vị) và xoá lịch sử xuất của phiếu']:[]}),
@@ -3582,6 +3591,144 @@ Object.assign(ACT,{ordReset:()=>{['ordM','ordF','ordT','ordC','ordS','ordTy','or
 Object.assign(NEED,{ordReset:'dh:V'});
 READONLY_ACT.add('ordReset');
 
+// ===== Vòng S: đơn vị vận chuyển và Viettel Post =====
+let VTP=null,VTP_BUSY=false,VTP_Q=null;
+const isVtp=name=>catNorm(name).includes('viettel');
+const vtpErr=err=>errMsg(err).replace(/^VTP_[A-Z]+:\s*/,'');
+function vtpLoad(force){if(!LIVE||!TOKEN)return Promise.resolve({connected:false});if(VTP&&!force)return Promise.resolve(VTP);const tok=TOKEN;
+ return gs('vtpStatus',tok).then(r=>{const v=JSON.parse(r);if(TOKEN===tok)VTP=v;return v}).catch(err=>{if(authErr(err))return{connected:false};return{connected:false,err:vtpErr(err)}})}
+function specGram(spec){const s=String(spec||'').normalize('NFC').toLowerCase();
+ // sau đơn vị không được là chữ: "25 gói" không phải 25 g
+ const m=s.match(/(?:(\d+)\s*(?:gói|túi|hộp|bánh|viên)?\s*[x×]\s*)?(\d+(?:[.,]\d+)?)\s*(kg|gram|gr|g)(?![\p{L}\d])/u);if(!m)return null;
+ const kg=m[3]==='kg',v=!kg&&/^\d{1,3}[.,]\d{3}$/.test(m[2])?+m[2].replace(/[.,]/,''):+m[2].replace(',','.');
+ const g=Math.round((+m[1]||1)*v*(kg?1000:1));return g>0?g:null}
+// Đơn ARIGINOVA: người nhận thật nằm trong ghi chú, không lấy của khách hàng
+function shipRecv(o){const c=cust(o.cust)||{};if(!o.external_ref)return{name:c.contact||c.n||'',phone:c.phone||'',addr:c.addr||''};
+ const note=String(o.note||''),pick=l=>{const m=note.match(new RegExp('(?:^| · )'+l+': (.*?)(?= · (?:Người nhận|SĐT|Địa chỉ|Ghi chú|Lưu ý đóng gói):|$)','s'));return m?m[1].trim():''};
+ return{name:pick('Người nhận'),phone:pick('SĐT'),addr:pick('Địa chỉ'),ari:true}}
+const vtpEl=id=>document.getElementById(id);
+const vtpSig=()=>JSON.stringify(['shE','vpN','vpP','vpA','vpW','vpV','vpCod','vpPay','vpNote'].map(i=>(vtpEl(i)||{}).value));
+function vtpReset(){VTP_Q=null;const r=vtpEl('vpRes');if(r)r.innerHTML=''}
+function shipVtpUpd(){const box=vtpEl('shVtp');if(!box)return;
+ const o=ord(box.dataset.order),eid=(vtpEl('shE')||{}).value,e=EXPORTS.find(x=>x.id===eid&&o&&x.order===o.id);
+ if(!e||!isVtp((vtpEl('shC')||{}).value)){box.hidden=true;return}
+ box.hidden=false;
+ if(!VTP||!VTP.connected){delete box.dataset.exp;VTP_Q=null;box.innerHTML='<div class="note">Chưa kết nối Viettel Post. Nhập tay mã vận đơn, hoặc nhờ Quản trị kết nối ở Quản trị > Vận chuyển.</div>';return}
+ if(box.dataset.exp===e.id)return;
+ box.dataset.exp=e.id;VTP_Q=null;
+ const r=shipRecv(o),lines=expLines(e,o).filter(x=>o.lines[x.i]);let w=0;const bad=[];
+ lines.forEach(x=>{const sku=o.lines[x.i].sku,g=specGram((prod(sku)||{}).spec);if(g)w+=g*(+x.qty||0);else bad.push(sku)});
+ const val0=Math.round(total({lines:lines.map(x=>({...o.lines[x.i],qty:+x.qty})),disc:o.disc}).total);
+ box.innerHTML=`<p class="sec-t" style="margin:0">Gửi qua Viettel Post</p>${r.ari?'<div class="note gold">Đơn ARIGINOVA: kiểm tra người nhận và yêu cầu Blind Shipping</div>':''}
+ <div class="form"><label class="field">Người nhận<input id="vpN" value="${esc(r.name)}"></label><label class="field">Số điện thoại<input id="vpP" value="${esc(r.phone)}"></label><label class="field full">Địa chỉ nhận<input id="vpA" value="${esc(r.addr)}"></label>
+ <label class="field">Tổng khối lượng (gram)<input id="vpW" type="number" min="1" value="${bad.length?'':w}"><span class="sub">Ước tính theo quy cách, chưa gồm bao bì${bad.length?'. Không đọc được cân nặng: '+esc(bad.join(', ')):''}</span></label><label class="field">Giá trị hàng (₫)<input id="vpV" type="number" min="0" value="${val0}"></label>
+ <label class="field">Tiền thu hộ COD (₫)<input id="vpCod" type="number" min="0" value="0">${o.external_ref?'':`<button type="button" class="btn sm" data-act="vtpFillCod" data-id="${esc(o.id)}">Điền số còn phải thu</button>`}${EXPORTS.filter(x=>x.order===o.id&&x.status!=='huy').length>1?'<span class="sub">Đơn có nhiều phiếu xuất: số còn phải thu là của cả đơn, hãy chỉnh theo phần của phiếu này.</span>':''}<span class="sub" id="vpCodNote"></span></label><label class="field">Người trả cước<select id="vpPay"><option value="gui">Người gửi</option><option value="nhan">Người nhận</option></select></label>
+ <label class="field full">Ghi chú giao hàng<input id="vpNote"></label></div>
+ <div><button type="button" class="btn" data-act="vtpQuote">Xem cước &amp; dịch vụ</button></div><div id="vpRes"></div><div id="vpErr"></div>`;
+ // đổi ô nào sau khi xem cước thì phải xem lại
+ box.oninput=box.onchange=ev=>{if(!ev.target.closest('#vpRes,#vpErr'))vtpReset()};
+ applyPerms(box);if(VTP_BUSY)vtpBusy(true)}
+function vtpBusy(on){VTP_BUSY=on;const chk=vtpEl('vpChk');
+ document.querySelectorAll('[data-act^="vtp"],[data-act="doVtpCancel"],#ov [data-act="saveShip"]').forEach(b=>{b.disabled=on||(!!b.dataset.retry&&!(chk&&chk.checked))})}
+const vtpShowErr=(id,text)=>{const el=vtpEl(id);if(el)el.innerHTML='<div class="note red">'+esc(text)+'</div>';else toast(text)};
+// đọc và kiểm ô số: số nguyên từ min trở lên
+function vtpNum(id,min,label){const t=String((vtpEl(id)||{}).value||'').trim(),n=+t;if(t===''||!Number.isInteger(n)||n<min){toast(label+' phải là số nguyên từ '+min+' trở lên');return null}return n}
+function vtpForm(o,e){const g=id=>String((vtpEl(id)||{}).value||'').trim();
+ if(!vtpEl('vpN')){toast('Chưa có biểu mẫu Viettel Post');return null}
+ const name=g('vpN'),phone=g('vpP'),addr=g('vpA');
+ if(!name||!phone||!addr){toast('Nhập đủ người nhận, số điện thoại và địa chỉ');return null}
+ const weight=vtpNum('vpW',1,'Khối lượng');if(weight===null)return null;
+ const price=vtpNum('vpV',0,'Giá trị hàng');if(price===null)return null;
+ const cod=vtpNum('vpCod',0,'Tiền thu hộ');if(cod===null)return null;
+ if(!VTP_Q||VTP_Q.sig!==vtpSig()){toast('Bấm "Xem cước & dịch vụ" trước');return null}
+ const sv=document.querySelector('input[name=vpSv]:checked');if(!sv){toast('Chọn một dịch vụ vận chuyển');return null}
+ const lines=expLines(e,o).filter(x=>o.lines[x.i]).map(x=>{const l=o.lines[x.i],p=prod(l.sku)||{};return{n:((p.n||l.sku)+' '+(p.spec||'')).trim(),qty:+x.qty,price:Math.round(+l.price||0),w:specGram(p.spec)}});
+ return{name,phone,addr,weight,price,cod,payer:g('vpPay'),note:g('vpNote'),service:sv.value,lines}}
+function vtpDone(r,s){modal('Đã tạo vận đơn Viettel Post',`<p style="margin:0">Mã vận đơn</p><p class="num" style="font-size:24px;font-weight:700;margin:4px 0">${esc(r.code)}</p><p>Cước: <b>${money(+r.info.fee||0)}</b></p>
+ ${r.duplicate?'<div class="note">Phiếu này đã tạo vận đơn trước đó, đây là mã cũ, không tạo thêm.</div>':''}${s?'':'<div class="note red">Chưa ghi vào phần mềm, tải lại trang rồi tạo lại, phần mềm sẽ trả đúng mã này.</div>'}
+ <p class="muted" style="font-size:12.5px">Nếu phần mềm báo chưa lưu được: tải lại trang rồi tạo lại, phần mềm sẽ trả đúng mã này.</p>`,`<button class="btn" data-act="close">Đóng</button><button class="btn pri" data-act="vtpPrint" data-code="${esc(r.code)}">In nhãn</button>`)}
+function vtpFail(err,oid,eid,box){const m=String(err&&err.message||err),el=vtpEl('vpErr');
+ // form đã đóng hoặc đang là phiếu khác thì không ghi lỗi vào đó
+ if(!el||!box.isConnected||box.hidden||box.dataset.exp!==eid){toast('Phiếu '+eid+': '+vtpErr(err));return}
+ el.innerHTML='<div class="note red">'+esc(vtpErr(err))+'</div>'+(m.includes('VTP_UNKNOWN:')?`<label style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="checkbox" id="vpChk" style="width:16px;height:16px">Tôi đã kiểm tra trên viettelpost.vn, chưa có vận đơn này</label><button type="button" class="btn warn" data-act="vtpCreate" data-id="${esc(oid)}" data-retry="1" disabled>Tạo lại vận đơn</button><p class="muted" style="font-size:12.5px">Nếu vận đơn đã có trên viettelpost.vn: nhập mã đó vào ô Mã vận đơn rồi bấm Tạo vận đơn.</p>`:'');
+ const chk=vtpEl('vpChk');if(chk)chk.onchange=()=>{el.querySelector('[data-retry]').disabled=!chk.checked||VTP_BUSY}}
+function vtpStatusHtml(st){return st&&st.connected?'<div class="note green">Đã kết nối Viettel Post'+(st.savedAt?' (lưu token ngày '+fd(String(st.savedAt).slice(0,10))+')':'')+'</div>':st&&st.err?'<div class="note red">'+esc(st.err)+'</div>':'<div class="note">Chưa kết nối Viettel Post</div>'}
+function vtpTabHtml(){const sd=(VTP&&VTP.sender)||{},off=LIVE?'':'disabled';
+ const inp=(id,l,v,cls)=>`<label class="field ${cls||''}">${l}<input id="${id}" value="${esc(v||'')}" ${off}></label>`;
+ return`<div class="grid g-2"><div class="panel panel-b"><p class="sec-t" style="margin-top:0">Kết nối Viettel Post</p><div id="vtSt">${vtpStatusHtml(VTP)}</div>${LIVE?'':'<p class="muted">Đây là bản mẫu, không kết nối được Viettel Post.</p>'}
+ <div class="form" style="margin-top:10px"><label class="field full">Token lấy từ viettelpost.vn (để trống nếu chỉ sửa người gửi)<input id="vtTok" type="password" autocomplete="off" ${off}></label>${inp('vtN','Tên người gửi',sd.name||SETTINGS.co)}${inp('vtP','Số điện thoại người gửi',sd.phone||SETTINGS.phone)}${inp('vtA','Địa chỉ người gửi',sd.addr||SETTINGS.addr,'full')}</div>
+ <div id="vtErr" style="margin:8px 0"></div><div class="actions"><button class="btn pri" data-act="vtpSave" ${off}>Lưu &amp; kiểm tra</button><button class="btn warn" data-act="vtpClear" ${VTP&&VTP.connected?'':'disabled'}>Ngắt kết nối</button></div></div>
+ <div class="panel panel-b"><p class="sec-t" style="margin-top:0">Cách lấy token</p><ol style="margin:0 0 14px;padding-left:20px;line-height:1.7"><li>Đăng nhập viettelpost.vn.</li><li>Vào <b>Cấu hình tài khoản</b>.</li><li>Chọn <b>Thêm mới token</b> rồi sao chép mã.</li><li>Dán vào ô token bên cạnh, bấm <b>Lưu &amp; kiểm tra</b>.</li></ol>
+ <p class="sec-t">Đơn vị vận chuyển đang dùng</p><ul style="padding-left:20px">${catNames('carriers').map(n=>'<li>'+esc(n)+'</li>').join('')}</ul><button class="btn" data-act="tab" data-k="qt" data-v="dm">Sửa trong Danh mục</button></div></div>`}
+// chỉ cập nhật phần trạng thái và ô người gửi chưa bị sửa, không render() để giữ token đang dán
+function vtpTabUpd(st){const box=vtpEl('vtSt');if(!box)return;box.innerHTML=vtpStatusHtml(st);
+ const sd=st.sender;if(sd)[['vtN',sd.name],['vtP',sd.phone],['vtA',sd.addr]].forEach(([id,v])=>{const i=vtpEl(id);if(i&&i.value===i.defaultValue){i.value=v||'';i.defaultValue=i.value}});
+ const b=document.querySelector('[data-act=vtpClear]');if(b)b.disabled=VTP_BUSY||!st.connected}
+Object.assign(ACT,{
+ shipCarrierAdd:()=>{const inp=vtpEl('shCNew'),sel=vtpEl('shC');if(!inp||!sel)return;const name=inp.value.trim();if(!name){toast('Nhập tên đơn vị vận chuyển');return}
+  const ex=(CAT.carriers||[]).find(x=>catNorm(x.n)===catNorm(name));if(ex){toast('Đã có đơn vị "'+ex.n+'"'+(ex.off?' (đang ngừng dùng)':''));if(!ex.off){sel.value=ex.n;shipVtpUpd()}return}
+  (CAT.carriers=CAT.carriers||[]).push({n:name});log('Thêm đơn vị vận chuyển '+name);sel.innerHTML=catOpts('carriers',name);inp.value='';shipVtpUpd()},
+ vtpFillCod:d=>{const o=ord(d.id),i=vtpEl('vpCod');if(!o||!i||o.external_ref)return; // đơn ARIGINOVA: công nợ là giá sỉ, không phải tiền thu của khách cuối
+  const held=SHIPS.filter(s=>s.order===o.id&&s.vtp&&!s.vtp.huy&&s.status!=='that_bai').reduce((t,s)=>t+(+s.vtp.cod||0),0);
+  i.value=Math.max(0,Math.round(receivable(o)-held));
+  const n=vtpEl('vpCodNote');if(n)n.textContent=held?'Đã trừ '+money(held)+' thu hộ ở vận đơn Viettel Post khác của đơn. Nếu khoản này đã ghi phiếu thu thì đang bị trừ hai lần, hãy kiểm tra lại.':'';
+  vtpReset()},
+ vtpQuote:async()=>{if(VTP_BUSY)return;const box=vtpEl('shVtp');if(!box)return;const addr=String((vtpEl('vpA')||{}).value||'').trim();if(!addr){toast('Nhập địa chỉ người nhận');return}
+  const weight=vtpNum('vpW',1,'Khối lượng');if(weight===null)return;const price=vtpNum('vpV',0,'Giá trị hàng');if(price===null)return;const cod=vtpNum('vpCod',0,'Tiền thu hộ');if(cod===null)return;
+  vtpReset();vtpEl('vpErr').innerHTML='';const sig=vtpSig(),oid=box.dataset.order;vtpBusy(true);
+  try{const r=JSON.parse(await gs('vtpQuote',TOKEN,JSON.stringify({addr,weight,price,cod})));
+   if(!box.isConnected||sig!==vtpSig())return;
+   VTP_Q={sig};
+   vtpEl('vpRes').innerHTML=`<div class="note ${r.recv.ok?'green':'red'}" style="margin:8px 0">Viettel Post nhận diện địa chỉ: <b>${esc(r.recv.addr||'(không rõ)')}</b>${r.recv.ok?'':'. Chưa xác định được tỉnh/huyện, hãy kiểm tra lại địa chỉ.'}</div>
+   ${r.services.map(s=>`<label style="display:flex;gap:8px;align-items:center;padding:4px 0"><input type="radio" name="vpSv" value="${esc(s.ma)}" style="width:16px;height:16px"><span><b>${esc(s.ten)}</b> · ${money(+s.gia||0)}${s.tg?' · '+esc(s.tg):''}</span></label>`).join('')}
+   <p class="muted" style="font-size:12.5px">Cước gồm VAT, chưa gồm phụ phí</p><button type="button" class="btn pri" data-act="vtpCreate" data-id="${esc(oid)}">Tạo vận đơn Viettel Post</button>`;
+  }catch(err){if(!authErr(err))vtpShowErr('vpErr',vtpErr(err))}finally{vtpBusy(false)}},
+ vtpCreate:async d=>{if(VTP_BUSY)return;if(CONFLICT){showConflict();return} // không tốn tiền khi biết chắc không lưu được
+  const o=ord(d.id),eid=(vtpEl('shE')||{}).value,e=EXPORTS.find(x=>x.id===eid&&o&&x.order===o.id&&x.status==='da_xuat'&&!expShip(x));
+  if(!e){toast('Chọn phiếu xuất đã xuất kho, chưa giao');return}
+  const f=vtpForm(o,e);if(!f)return;
+  // gửi cả mã đã huỷ: máy chủ có thể chưa ghi được dấu huỷ, thiếu mã này sẽ trả lại vận đơn đã chết
+  const past=SHIPS.filter(s=>s.order===o.id&&s.exp===e.id&&s.status==='that_bai'&&s.vtp),closed=past.map(s=>s.vtp.code),failed=past.filter(s=>!s.vtp.huy).map(s=>s.vtp.code);
+  if(failed.length&&!confirm('Phiếu này đã có vận đơn '+failed.join(', ')+' giao thất bại. Tạo thêm vận đơn mới sẽ tính thêm cước. Tiếp tục?'))return;
+  const box=vtpEl('shVtp'),tok=TOKEN,oid=o.id,carrier=vtpEl('shC').value,eta=vtpEl('shEta').value;
+  // rid mới cho mỗi lần bấm; nằm trong nội dung gửi nên giữ nguyên khi gs() phát lại qua proxy
+  const rid=Date.now().toString(36)+Math.random().toString(36).slice(2,10);
+  vtpBusy(true);
+  try{const r=JSON.parse(await gs('vtpCreate',tok,JSON.stringify({...f,order:oid,exp:eid,closed,rid,confirmRetry:d.retry==='1'})));
+   // dữ liệu có thể đã nạp lại trong lúc chờ: tìm lại theo mã, không dùng o/e cũ
+   const o2=ord(oid),e2=EXPORTS.find(x=>x.id===eid&&x.order===oid);let s=null;
+   if(TOKEN===tok&&o2&&e2&&!expShip(e2)){
+    s=shipPush(o2,e2,{carrier,code:r.code,fee:r.info.fee,eta,vtp:{code:r.code,ref:r.ref,...r.info,at:nowStr(),...(r.duplicate?{}:{to:{n:f.name,p:f.phone,a:f.addr}})}});
+    persist(); // dispatcher đã chạy xong từ trước await
+    if(['giao-hang','don-hang','tong-quan'].includes(route))render()}
+   if(box.isConnected||!vtpEl('ov'))vtpDone(r,s);else toast('Đã tạo vận đơn Viettel Post '+r.code)
+  }catch(err){if(!authErr(err))vtpFail(err,oid,eid,box)}finally{vtpBusy(false)}},
+ vtpPrint:async d=>{if(VTP_BUSY)return;vtpBusy(true);
+  try{const r=JSON.parse(await gs('vtpPrintLink',TOKEN,JSON.stringify({code:d.code})));
+   if(!String(r.url||'').startsWith('https://digitalize.viettelpost.vn/'))throw new Error('Link in nhãn không hợp lệ');
+   // mở bằng link người dùng tự bấm để không bị chặn popup
+   modal('In nhãn '+esc(d.code),`<p><a class="btn pri" href="${esc(r.url)}" target="_blank" rel="noopener">Mở nhãn A6 để in</a></p><p class="muted" style="font-size:12.5px">Link có hiệu lực 24 giờ.</p>`,'<button class="btn" data-act="close">Đóng</button>')
+  }catch(err){if(!authErr(err))toast(vtpErr(err))}finally{vtpBusy(false)}},
+ vtpCancelAsk:d=>{const s=SHIPS.find(x=>x.id===d.id);if(!s||!s.vtp||s.vtp.huy)return;
+  modal('Huỷ vận đơn Viettel Post '+esc(s.vtp.code),`<div class="note gold">Vận đơn sẽ bị huỷ trên Viettel Post. Phiếu xuất quay lại chờ giao.</div><div class="form"><label class="field full">Lý do huỷ<input id="vpReason"></label></div><div id="vpCancelErr"></div>`,`<button class="btn" data-act="close">Đóng</button><button class="btn warn" data-act="doVtpCancel" data-id="${esc(s.id)}">Huỷ vận đơn</button>`);if(VTP_BUSY)vtpBusy(true)},
+ doVtpCancel:async d=>{if(VTP_BUSY)return;const s=SHIPS.find(x=>x.id===d.id);if(!s||!s.vtp||s.vtp.huy)return;
+  const code=s.vtp.code,note=String((vtpEl('vpReason')||{}).value||'').trim(),tok=TOKEN,box=vtpEl('vpReason');vtpBusy(true);
+  try{await gs('vtpCancel',tok,JSON.stringify({exp:s.exp,code,note}));
+   const s2=SHIPS.find(x=>x.id===d.id),o=s2&&ord(s2.order);
+   if(TOKEN===tok&&o&&s2.vtp&&s2.vtp.code===code){s2.status='that_bai';s2.vtp.huy={at:nowStr(),by:ROLES[ROLE].u,note};syncOrderStatus(o);
+    o.history.push({at:nowStr(),by:ROLES[ROLE].u,t:'Huỷ vận đơn Viettel Post '+code+(note?' – '+note:'')});log('Huỷ vận đơn Viettel Post '+code+' ('+s2.id+')');persist();render()}
+   if(box&&box.isConnected)closeModal();toast('Đã huỷ vận đơn '+code)
+  }catch(err){if(!authErr(err))vtpShowErr('vpCancelErr',vtpErr(err))}finally{vtpBusy(false)}},
+ vtpSave:async()=>{if(VTP_BUSY||!LIVE)return;const g=id=>String((vtpEl(id)||{}).value||'').trim();
+  const body=JSON.stringify({token:g('vtTok'),name:g('vtN'),phone:g('vtP'),addr:g('vtA')});vtpBusy(true);
+  try{VTP=JSON.parse(await gs('vtpSaveConfig',TOKEN,body));log('Cập nhật kết nối Viettel Post');persist();toast('Đã lưu kết nối Viettel Post');render()}
+  catch(err){if(!authErr(err))vtpShowErr('vtErr',vtpErr(err))}finally{const t=vtpEl('vtTok');if(t)t.value='';vtpBusy(false);if(VTP)vtpTabUpd(VTP)}},
+ vtpClear:async()=>{if(VTP_BUSY||!LIVE)return;if(!confirm('Ngắt kết nối Viettel Post? Muốn dùng lại phải nhập token mới.'))return;vtpBusy(true);
+  try{VTP=JSON.parse(await gs('vtpClearConfig',TOKEN));log('Ngắt kết nối Viettel Post');persist();toast('Đã ngắt kết nối Viettel Post');render()}
+  catch(err){if(!authErr(err))vtpShowErr('vtErr',vtpErr(err))}finally{vtpBusy(false);if(VTP)vtpTabUpd(VTP)}}
+});
+Object.assign(NEED,{shipCarrierAdd:'gh:E',vtpFillCod:'gh:E',vtpQuote:'gh:E',vtpCreate:'gh:E',vtpPrint:'gh:E',vtpCancelAsk:'gh:E',doVtpCancel:'gh:E',vtpSave:'qt:E',vtpClear:'qt:E'});
+['vtpFillCod','vtpQuote','vtpCreate','vtpPrint','vtpCancelAsk','doVtpCancel','vtpSave','vtpClear'].forEach(a=>READONLY_ACT.add(a));
 const ARRS={CUSTOMERS,PRODUCTS,LOTS,MOVES,IMPORTS,CAMPAIGNS,ORDERS,EXPORTS,SHIPS,PAYMENTS,QUOTES,OPPS,LOANS,SAMPLES,LOGS,INVOICES,RETURNS,BRANDS,TEMPLATES,ISSUES};
 let TOKEN=null,ME=null;try{TOKEN=localStorage.getItem('kt_token')}catch(e){}
 function setToken(t){TOKEN=t;try{t?localStorage.setItem('kt_token',t):localStorage.removeItem('kt_token')}catch(e){}}
@@ -3648,7 +3795,7 @@ function showLogin(msg){closeModal();closeScanner();document.getElementById('aut
    btn.disabled=true;er.textContent='Đang xử lý…';
    (setup?gs('setupAdmin',v('auU'),v('auN'),v('auP')):gs('login',v('auU'),v('auP'))).then(r=>{setToken(JSON.parse(r).token);ov.remove();loadState()}).catch(err=>{btn.disabled=false;er.textContent=errMsg(err)})}
  }).catch(err=>{ov.querySelector('p').textContent='Không kết nối được máy chủ: '+errMsg(err)})}
-function loadState(){LOAD_GEN++;CONFLICT=false;saveAgain=false;clearTimeout(saveTimer);document.getElementById('ktConflict')?.remove();document.getElementById('main').innerHTML='<div class="panel panel-b muted">Đang tải dữ liệu…</div>';document.getElementById('demoTag').textContent='Đang tải…';
+function loadState(){VTP=null;LOAD_GEN++;CONFLICT=false;saveAgain=false;clearTimeout(saveTimer);document.getElementById('ktConflict')?.remove();document.getElementById('main').innerHTML='<div class="panel panel-b muted">Đang tải dữ liệu…</div>';document.getElementById('demoTag').textContent='Đang tải…';
  gs('getState',TOKEN).then(res=>{const r=JSON.parse(res);REV=typeof r.rev==='number'?r.rev:0;restore(r.data||{});if(r.sheetUrl)SETTINGS._sheetUrl=r.sheetUrl;setMe(r.me);document.getElementById('demoTag').textContent='Google Sheets';go()}).catch(err=>{if(!authErr(err))document.getElementById('main').innerHTML='<div class="panel panel-b">Không tải được dữ liệu: '+esc(errMsg(err))+'</div>'})}
 function boot(){window.addEventListener('hashchange',()=>{if(!LIVE||ME)go()});
  if(!LIVE){go();return}
